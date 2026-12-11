@@ -47,6 +47,17 @@ static const char *default_label = "JanusDataChannel";
 // The number of pending SCTP messages for the downstream queue
 #define SCTP_PENDING_MSG_QUEUE_LEN 3
 
+// The limits of the usrsctp retransmission timeout
+#define SCTP_RTO_MIN_MS 200
+#define SCTP_RTO_MAX_MS 400
+#define SCTP_RTO_INITIAL_MS 400
+
+// The number of retransmissions before usrsctp closes the association
+#define SCTP_RTX_MAX 1000
+
+// The size of the usrsctp send buffer
+#define SCTP_SEND_BUFFER_BYTES 2048
+
 #define SCTP_MAX_PACKET_SIZE (1<<16)
 
 // The path MTU that usrsctp uses for each association
@@ -249,6 +260,12 @@ janus_sctp_association *janus_sctp_association_create(janus_dtls_srtp *dtls, jan
 
 	usrsctp_register_address(GUINT_TO_POINTER(sctp->map_id));
 	usrsctp_sysctl_set_sctp_ecn_enable(0);
+	usrsctp_sysctl_set_sctp_rto_min_default(SCTP_RTO_MIN_MS);
+	usrsctp_sysctl_set_sctp_rto_max_default(SCTP_RTO_MAX_MS);
+	usrsctp_sysctl_set_sctp_rto_initial_default(SCTP_RTO_INITIAL_MS);
+	usrsctp_sysctl_set_sctp_assoc_rtx_max_default(SCTP_RTX_MAX);
+	usrsctp_sysctl_set_sctp_path_rtx_max_default(SCTP_RTX_MAX);
+	usrsctp_sysctl_set_sctp_sendspace(SCTP_SEND_BUFFER_BYTES);
 	if((sock = usrsctp_socket(AF_CONN, SOCK_STREAM, IPPROTO_SCTP, janus_sctp_incoming_data, NULL, 0,
 			GUINT_TO_POINTER(sctp->map_id))) == NULL) {
 		JANUS_LOG(LOG_ERR, "[%"SCNu64"] Error creating usrsctp socket... (%d, %s)\n",
