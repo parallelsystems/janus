@@ -49,6 +49,9 @@ static const char *default_label = "JanusDataChannel";
 
 #define SCTP_MAX_PACKET_SIZE (1<<16)
 
+// The path MTU that usrsctp uses for each association
+#define SCTP_PATH_MTU_BYTES 1200
+
 /* Events we're interested in */
 static uint16_t event_types[] = {
 	SCTP_ASSOC_CHANGE,
@@ -288,6 +291,18 @@ janus_sctp_association *janus_sctp_association_create(janus_dtls_srtp *dtls, jan
 	uint32_t nodelay = 1;
 	if(usrsctp_setsockopt(sock, IPPROTO_SCTP, SCTP_NODELAY, &nodelay, sizeof(nodelay))) {
 		JANUS_LOG(LOG_ERR, "[%"SCNu64"] setsockopt error: SCTP_NODELAY (%d, %s)\n",
+			sctp->handle_id, errno, g_strerror(errno));
+		janus_sctp_association_destroy(sctp);
+		return NULL;
+	}
+	/* Set a fixed path MTU */
+	struct sctp_paddrparams params;
+	memset(&params, 0, sizeof(params));
+	((struct sockaddr_conn *)&params.spp_address)->sconn_family = AF_CONN;
+	params.spp_flags = SPP_PMTUD_DISABLE;
+	params.spp_pathmtu = SCTP_PATH_MTU_BYTES;
+	if(usrsctp_setsockopt(sock, IPPROTO_SCTP, SCTP_PEER_ADDR_PARAMS, &params, sizeof(params)) < 0) {
+		JANUS_LOG(LOG_ERR, "[%"SCNu64"] setsockopt error: SCTP_PEER_ADDR_PARAMS (%d, %s)\n",
 			sctp->handle_id, errno, g_strerror(errno));
 		janus_sctp_association_destroy(sctp);
 		return NULL;
